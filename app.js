@@ -96,13 +96,13 @@ function showView(view) {
   }
 }
 document.querySelectorAll("[data-view]").forEach(el => el.addEventListener("click", () => showView(el.dataset.view)));
+setMode("login");
 $("toggle-password").addEventListener("click", () => {
   const input = $("password");
   const visible = input.type === "password";
   input.type = visible ? "text" : "password";
   $("toggle-password").textContent = visible ? "Verbergen" : "Anzeigen";
 });
-$("switch-mode").addEventListener("click", () => setMode("signup"));
 previewButton.addEventListener("click", () => showDashboard(null, true));
 $("notifications-button").addEventListener("click", () => alert("Das Benachrichtigungszentrum wird in einem späteren Entwicklungsschritt aktiviert."));
 $("user-menu").addEventListener("click", async () => {
