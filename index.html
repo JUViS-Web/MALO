@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f6fb">
+  <meta name="description" content="MALO – Mein Alltag. Damit mein Alltag läuft.">
+  <title>MALO – Mein Alltag</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <main id="app">
+    <section id="auth-screen" class="auth-screen">
+      <div class="auth-brand"><div class="brand-mark">m</div><div><div class="brand-name">MALO</div><div class="brand-tagline">Mein Alltag.</div></div></div>
+      <div class="auth-layout">
+        <div class="auth-intro">
+          <span class="eyebrow">DEIN ALLTAG. DEIN ÜBERBLICK.</span>
+          <h1>Damit dein<br><span>Alltag läuft.</span></h1>
+          <p>Termine, Aufgaben und alles, was wichtig ist – an einem Ort.</p>
+          <div class="intro-points"><span><i class="tiny-check">✓</i> Alles im Blick</span><span><i class="tiny-check">✓</i> Gemeinsam planen</span><span><i class="tiny-check">✓</i> Einfach organisiert</span></div>
+        </div>
+        <div class="auth-card glass-panel">
+          <div class="auth-card-heading"><span class="eyebrow" id="auth-eyebrow">WILLKOMMEN ZURÜCK</span><h2 id="auth-title">Schön, dass du da bist.</h2><p id="auth-subtitle">Melde dich an, um zu deinem Alltag zurückzukehren.</p></div>
+          <form id="auth-form">
+            <label class="field-label" for="email">E-Mail-Adresse</label>
+            <input id="email" name="email" type="email" autocomplete="email" placeholder="name@beispiel.de" required>
+            <div id="name-field" class="hidden"><label class="field-label" for="display-name">Wie sollen wir dich nennen?</label><input id="display-name" name="display-name" type="text" autocomplete="name" placeholder="Dein Name"></div>
+            <label class="field-label password-label" for="password">Passwort</label>
+            <div class="password-wrap"><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Dein Passwort" required minlength="8"><button type="button" class="password-toggle" id="toggle-password" aria-label="Passwort anzeigen">Anzeigen</button></div>
+            <div class="auth-meta" id="login-meta"><label class="remember"><input id="remember" type="checkbox" checked><span>Angemeldet bleiben</span></label><button type="button" class="text-button" id="forgot-password">Passwort vergessen?</button></div>
+            <button class="primary-button" id="submit-auth" type="submit"><span id="submit-label">Anmelden</span><span aria-hidden="true">→</span></button>
+            <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
+          </form>
+          <div class="auth-switch" id="auth-switch">Noch kein Konto? <button type="button" class="text-button" id="switch-mode">Konto erstellen</button></div>
+          <div class="auth-footnote"><span class="secure-dot"></span> Deine Daten gehören dir.</div>
+        </div>
+      </div>
+      <button class="preview-link" id="preview-dashboard" type="button">Dashboard in der Vorschau ansehen <span>→</span></button>
+      <footer class="auth-footer">MALO <span>·</span> Damit mein Alltag läuft.</footer>
+    </section>
+
+    <section id="dashboard-screen" class="dashboard-screen hidden">
+      <aside class="desktop-sidebar glass-panel">
+        <a class="sidebar-brand" href="#" aria-label="MALO Übersicht"><span class="brand-mark small">m</span><span>MALO</span></a>
+        <div class="sidebar-label">MENÜ</div>
+        <nav class="side-nav" aria-label="Hauptnavigation">
+          <button class="nav-item active" data-view="home"><span class="nav-icon">⌂</span>Übersicht</button>
+          <button class="nav-item" data-view="calendar"><span class="nav-icon">▦</span>Kalender</button>
+          <button class="nav-item" data-view="tasks"><span class="nav-icon">☷</span>Aufgaben</button>
+          <button class="nav-item" data-view="finance"><span class="nav-icon">◫</span>Finanzen</button>
+          <button class="nav-item" data-view="more"><span class="nav-icon">···</span>Mehr</button>
+        </nav>
+        <div class="sidebar-bottom"><button class="nav-item" data-view="settings"><span class="nav-icon">⚙</span>Einstellungen</button><button class="profile-mini" id="sidebar-profile"><span class="avatar" id="sidebar-avatar">M</span><span><strong id="sidebar-name">Mein Konto</strong><small>Persönlicher Bereich</small></span><span class="profile-dots">···</span></button></div>
+      </aside>
+
+      <div class="dashboard-main">
+        <header class="topbar">
+          <div class="mobile-brand"><span class="brand-mark small">m</span><strong>MALO</strong></div>
+          <div class="breadcrumb"><span>Mein Bereich</span><span class="crumb-separator">/</span><strong id="current-section">Übersicht</strong></div>
+          <div class="top-actions"><button class="icon-button" id="notifications-button" aria-label="Benachrichtigungen"><span>♧</span><i class="notification-dot"></i></button><button class="user-chip" id="user-menu"><span class="avatar" id="top-avatar">M</span><span id="top-name">Mein Konto</span><span class="chevron">⌄</span></button></div>
+        </header>
+
+        <div class="dashboard-content" id="dashboard-content">
+          <div class="welcome-row"><div><div class="eyebrow" id="today-label">DEIN PERSÖNLICHER ÜBERBLICK</div><h1 id="greeting">Guten Tag.</h1><p>Hier ist das Wichtigste für dich.</p></div><div class="date-pill" id="today-date"></div></div>
+          <div class="summary-grid">
+            <article class="summary-card"><div class="summary-top"><span>Termine heute</span><span class="summary-icon blue">▦</span></div><div class="summary-number">–</div><div class="summary-note">Dein Tag auf einen Blick</div></article>
+            <article class="summary-card"><div class="summary-top"><span>Offene Aufgaben</span><span class="summary-icon violet">☷</span></div><div class="summary-number">–</div><div class="summary-note">Was noch zu erledigen ist</div></article>
+            <article class="summary-card"><div class="summary-top"><span>Erinnerungen</span><span class="summary-icon amber">♧</span></div><div class="summary-number">–</div><div class="summary-note">Damit nichts untergeht</div></article>
+          </div>
+          <div class="dashboard-columns">
+            <section class="content-panel"><div class="panel-heading"><div><h2>Dein Tag</h2><p>Deine nächsten Termine</p></div><button class="subtle-button" data-view="calendar">Kalender öffnen <span>→</span></button></div><div class="empty-state"><div class="empty-icon">▦</div><strong>Dein Kalender wartet auf dich.</strong><p>Sobald du Termine anlegst, erscheinen sie hier.</p></div></section>
+            <section class="content-panel"><div class="panel-heading"><div><h2>Aufgaben</h2><p>Das steht noch an</p></div><button class="subtle-button" data-view="tasks">Alle ansehen <span>→</span></button></div><div class="empty-state compact"><div class="empty-icon">☷</div><strong>Alles erledigt – oder noch nichts geplant?</strong><p>Deine Aufgaben werden hier gesammelt.</p></div></section>
+          </div>
+          <section class="planning-banner"><div class="planning-symbol">✦</div><div class="planning-copy"><span class="eyebrow">DEINE WOCHE</span><h2>Eine Woche, die zu dir passt.</h2><p>MALO hilft dir später dabei, Aufgaben und Termine sinnvoll zu planen.</p></div><span class="coming-soon">IN VORBEREITUNG</span></section>
+          <div class="preview-notice hidden" id="preview-notice">Dies ist eine Designvorschau. Deine persönlichen Daten werden erst nach Einrichtung der Anmeldung geladen.</div>
+        </div>
+      </div>
+      <nav class="mobile-tabbar glass-panel" aria-label="Hauptnavigation">
+        <button class="tab-item active" data-view="home"><span>⌂</span><small>Übersicht</small></button>
+        <button class="tab-item" data-view="calendar"><span>▦</span><small>Kalender</small></button>
+        <button class="tab-item" data-view="tasks"><span>☷</span><small>Aufgaben</small></button>
+        <button class="tab-item" data-view="finance"><span>◫</span><small>Finanzen</small></button>
+        <button class="tab-item" data-view="more"><span>···</span><small>Mehr</small></button>
+      </nav>
+    </section>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
