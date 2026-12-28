@@ -1,0 +1,12 @@
+{
+  "name": "MALO – Mein Alltag",
+  "short_name": "MALO",
+  "description": "Damit mein Alltag läuft.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f6fb",
+  "theme_color": "#3478f6",
+  "lang": "de"
+}
