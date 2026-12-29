@@ -1,4 +1,3 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseConfigured } from "./supabase-config.js";
 
 const $ = (id) => document.getElementById(id);
@@ -189,13 +188,15 @@ authForm.addEventListener("submit", async (event) => {
   }
 });
 
-function initializeSupabase() {
+async function initializeSupabase() {
   if (!isSupabaseConfigured) {
     setMessage("Die Supabase-Verbindung ist noch nicht eingerichtet. Bitte prüfe die Projekt-URL und den öffentlichen Schlüssel.");
     return;
   }
 
   try {
+    // Load Supabase only after all UI listeners are active. A CDN failure must not disable the app shell.
+    const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
     supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
     });
@@ -221,7 +222,11 @@ function initializeSupabase() {
 }
 
 setMode("login");
-initializeSupabase();
+initializeSupabase().catch(error => {
+  console.error("MALO auth bootstrap:", error);
+  authReady = false;
+  setMessage("Der Anmeldedienst ist momentan nicht erreichbar. Die Oberfläche bleibt trotzdem bedienbar.");
+});
 
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
   window.addEventListener("load", () => {
