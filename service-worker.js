@@ -1,4 +1,4 @@
-const CACHE_NAME = "malo-shell-v6";
+const CACHE_NAME = "malo-shell-v7";
 const APP_SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./calendar.js", "./calendar.css", "./supabase-config.js", "./manifest.json"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
