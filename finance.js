@@ -8,7 +8,7 @@ export function mountFinance({supabase,user,root}){
  root.innerHTML=`
  <div class="finance-shell">
   <header class="finance-heading"><div><div class="eyebrow">DEIN GELD IM BLICK</div><h1>Finanzen</h1><p>Verwalte Konten, Einnahmen und Ausgaben an einem Ort.</p></div><button class="fin-primary" id="fin-add-transaction">＋ Buchung</button></header>
-  <div class="fin-spacebar"><label>Finanzbereich<select id="fin-space"></select></label><button class="fin-secondary" id="fin-new-space">＋ Bereich</button><button class="fin-secondary" id="fin-new-account">＋ Konto</button></div>
+  <div class="fin-spacebar"><label>Finanzbereich<select id="fin-space"></select></label><button class="fin-secondary" id="fin-new-space">＋ Bereich</button><button class="fin-secondary" id="fin-new-account">＋ Konto</button><button class="fin-secondary" id="fin-invite">Mitglied einladen</button></div>
   <section class="fin-overview"><article class="fin-total"><span>Gesamtbestand</span><strong id="fin-total">–</strong><small>Summe aller aktiven virtuellen Konten</small></article><article><span>Einnahmen im Monat</span><strong id="fin-income">–</strong></article><article><span>Ausgaben im Monat</span><strong id="fin-expense">–</strong></article></section>
   <section class="fin-section"><div class="fin-section-head"><div><h2>Deine Konten</h2><p>Virtuelle Konten mit selbst gepflegtem Bestand.</p></div></div><div class="fin-accounts" id="fin-accounts"></div></section>
   <section class="fin-section"><div class="fin-section-head"><div><h2>Buchungen</h2><p>Deine letzten Einnahmen und Ausgaben.</p></div><select id="fin-filter"><option value="all">Alle Buchungen</option><option value="income">Einnahmen</option><option value="expense">Ausgaben</option></select></div><div class="fin-transactions" id="fin-transactions"></div></section>
@@ -33,7 +33,7 @@ export function mountFinance({supabase,user,root}){
  }
  async function load(){
   const {data:s,error}=await supabase.from("malo_finance_spaces").select("*").order("created_at");if(error)throw error;spaces=s||[];
-  if(!spaces.length){const {data:created,error:e}=await supabase.from("malo_finance_spaces").insert({name:"Meine Finanzen",space_type:"private",owner_id:user.id}).select().single();if(e)throw e;const {error:me}=await supabase.from("malo_finance_members").insert({space_id:created.id,user_id:user.id,role:"owner"});if(me)throw me;spaces=[created];}
+  if(!spaces.length){const {data:created,error:e}=await supabase.from("malo_finance_spaces").insert({name:"Meine Finanzen",space_type:"private",owner_id:user.id}).select().single();if(e)throw e;spaces=[created];}
   if(!spaceId||!spaces.some(s=>s.id===spaceId))spaceId=spaces[0].id;
   el("fin-space").innerHTML=spaces.map(s=>`<option value="${s.id}">${esc(s.name)} · ${s.space_type==="shared"?"Gemeinsam":"Privat"}</option>`).join("");el("fin-space").value=spaceId;await loadData();
  }
@@ -44,7 +44,7 @@ export function mountFinance({supabase,user,root}){
  async function save(event){
   event.preventDefault();if(busy)return;busy=true;el("fin-save").disabled=true;el("fin-save").textContent="Speichert …";const kind=el("fin-form").dataset.kind;
   try{
-   if(kind==="space"){const name=el("fin-space-name").value.trim();if(!name)throw Error("Bitte gib dem Bereich einen Namen.");const {data,error}=await supabase.from("malo_finance_spaces").insert({name,space_type:el("fin-space-type").value,owner_id:user.id}).select().single();if(error)throw error;const {error:memberError}=await supabase.from("malo_finance_members").insert({space_id:data.id,user_id:user.id,role:"owner"});if(memberError)throw memberError;spaceId=data.id;await load();close();return;}
+   if(kind==="space"){const name=el("fin-space-name").value.trim();if(!name)throw Error("Bitte gib dem Bereich einen Namen.");const {data,error}=await supabase.from("malo_finance_spaces").insert({name,space_type:el("fin-space-type").value,owner_id:user.id}).select().single();if(error)throw error;spaceId=data.id;await load();close();return;}
    if(kind==="account"){const name=el("fin-account-name").value.trim();if(!name)throw Error("Bitte gib dem Konto einen Namen.");const {error}=await supabase.from("malo_finance_accounts").insert({space_id:spaceId,name,account_type:el("fin-account-type").value,opening_balance:Number(el("fin-opening").value||0)});if(error)throw error;await loadData();close();return;}
    const amount=Number(el("fin-amount").value);if(!Number.isFinite(amount)||amount<=0)throw Error("Bitte gib einen gültigen Betrag ein.");
    const payload={space_id:spaceId,account_id:el("fin-account").value,created_by:user.id,transaction_type:el("fin-type").value,amount,category:el("fin-category").value,description:el("fin-description").value.trim()||null,booked_on:el("fin-date").value};
@@ -54,6 +54,7 @@ export function mountFinance({supabase,user,root}){
  el("fin-category").innerHTML=categories.map(c=>`<option>${c}</option>`).join("");el("fin-date").value=today();
  el("fin-add-transaction").addEventListener("click",()=>{fillAccounts();if(!accounts.length){alert("Lege zuerst ein Konto an.");return;}el("fin-date").value=today();modal("transaction");});
  el("fin-new-account").addEventListener("click",()=>modal("account"));el("fin-new-space").addEventListener("click",()=>modal("space"));
+ el("fin-invite").addEventListener("click",async()=>{const current=spaces.find(s=>s.id===spaceId);if(current?.space_type!=="shared"){alert("Mitglieder können nur in gemeinsamen Finanzbereichen eingeladen werden.");return;}const email=prompt("E-Mail-Adresse des MALO-Mitglieds:");if(!email?.trim())return;const {error}=await supabase.rpc("malo_add_finance_member",{target_space:spaceId,member_email:email.trim()});if(error)alert(error.message);else alert("Mitglied wurde zum gemeinsamen Finanzbereich hinzugefügt.");});
  el("fin-space").addEventListener("change",async e=>{spaceId=e.target.value;await loadData();});
  el("fin-filter").addEventListener("change",e=>{filter=e.target.value;render();});
  el("fin-close").addEventListener("click",close);el("fin-cancel").addEventListener("click",close);el("fin-modal").addEventListener("click",e=>{if(e.target===el("fin-modal"))close();});el("fin-form").addEventListener("submit",save);
