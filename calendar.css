@@ -40,3 +40,5 @@
  .cal-timed-event strong{font-size:8px!important}
  .cal-detail-actions{flex-wrap:wrap}
 }
+.cal-all-day-row{display:grid;gap:3px;padding:4px;border-bottom:1px solid var(--line);background:rgba(245,248,253,.5)}.cal-all-day-row .cal-event{padding:4px 5px!important}
+@media(max-width:760px){.cal-all-day-row{padding:3px}}
