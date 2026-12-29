@@ -45,3 +45,7 @@
 
 .cal-time-axis{grid-template-rows:48px 32px repeat(17,64px)}.cal-time-axis-head,.cal-all-day-axis{min-height:0}.cal-all-day-row{min-height:32px;max-height:32px;overflow:hidden;display:flex;flex-direction:column;justify-content:center}.cal-all-day-row .cal-event{max-height:28px}
 @media(max-width:760px){.cal-time-axis{grid-template-rows:48px 32px repeat(17,58px)}.cal-all-day-row{min-height:32px;max-height:32px}}
+
+/* Abgesagte Termine: neutral hellgrau und vollständig durchgestrichen */
+.cal-event.cancelled{opacity:1!important;background:#eeeeef!important;border-left-color:#c7cbd1!important;border-left-style:solid!important;color:#969da7!important;text-decoration:line-through!important}
+.cal-event.cancelled small,.cal-event.cancelled strong{color:#969da7!important;text-decoration:line-through!important}
