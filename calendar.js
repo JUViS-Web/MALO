@@ -39,7 +39,7 @@ function expandEvent(event,rangeStart,rangeEnd) {
 }
 
 export function mountCalendar({supabase,user,root}) {
-  let calendars=[], activeCalendarId=null, events=[], mode="week", anchor=new Date(), editing=null, busy=false;
+  let calendars=[], activeCalendarId=null, events=[], mode="week", anchor=new Date(), editing=null, selectedEvent=null, busy=false;
   root.innerHTML = `
     <div class="calendar-shell">
       <div class="calendar-heading">
@@ -53,6 +53,13 @@ export function mountCalendar({supabase,user,root}) {
       <div class="cal-status" id="cal-status" role="status"></div>
       <div class="cal-grid-wrap" id="cal-grid"></div>
       <div class="cal-legend"><span><i style="background:#3478f6"></i> Persönlich</span><span class="cal-legend-note">Wochenbeginn: Montag · Zeitzone: Europe/Berlin</span></div>
+    </div>
+    <div class="cal-modal-backdrop hidden" id="cal-detail-modal">
+      <section class="cal-modal cal-detail-modal" role="dialog" aria-modal="true" aria-labelledby="cal-detail-title">
+        <div class="cal-modal-head"><div><div class="eyebrow">TERMINDETAILS</div><h2 id="cal-detail-title">Termin</h2></div><button class="cal-icon-btn" id="cal-detail-close" aria-label="Schließen">×</button></div>
+        <div class="cal-detail-content"><div class="cal-detail-status" id="cal-detail-status"></div><div class="cal-detail-line" id="cal-detail-time"></div><div class="cal-detail-line" id="cal-detail-location"></div><p class="cal-detail-description" id="cal-detail-description"></p></div>
+        <div class="cal-modal-actions cal-detail-actions"><button type="button" class="cal-delete" id="cal-detail-delete">Löschen</button><button type="button" class="cal-cancel" id="cal-detail-cancel">Absagen</button><button type="button" class="cal-primary" id="cal-detail-edit">Bearbeiten</button></div>
+      </section>
     </div>
     <div class="cal-modal-backdrop hidden" id="cal-modal">
       <section class="cal-modal" role="dialog" aria-modal="true" aria-labelledby="cal-modal-title">
@@ -121,35 +128,47 @@ export function mountCalendar({supabase,user,root}) {
     const title=document.createElement("strong"); title.textContent=event.title;
     const when=document.createElement("small"); when.textContent=time+(event.recurrence_rule?" · ↻":"");
     item.append(when,title);
-    item.addEventListener("click",()=>openModal(event));
+    item.addEventListener("click",()=>openDetails(event));
     return item;
   }
+  function renderTimeline(days, occurrences, week=false) {
+    const wrap=document.createElement("div");wrap.className="cal-timeline-wrap"+(week?" week":" day");
+    const timeline=document.createElement("div");timeline.className="cal-timeline";
+    const axis=document.createElement("div");axis.className="cal-time-axis";
+    for(let hour=6;hour<=23;hour++){const label=document.createElement("span");label.textContent=String(hour).padStart(2,"0")+":00";axis.append(label);}
+    timeline.append(axis);
+    const columns=document.createElement("div");columns.className="cal-time-columns";
+    days.forEach(date=>{
+      const key=localDateKey(date),col=document.createElement("section");
+      col.className="cal-time-day"+(key===localDateKey(new Date())?" is-today":"");
+      const head=document.createElement("div");head.className="cal-time-day-head";
+      head.innerHTML=`<span>${WEEKDAYS[(date.getDay()+6)%7]}</span><strong>${date.getDate()}</strong>`;
+      const lane=document.createElement("div");lane.className="cal-time-lane";
+      for(let hour=6;hour<=23;hour++){const line=document.createElement("i");line.className="cal-hour-line";line.style.top=((hour-6)*64)+"px";lane.append(line);}
+      occurrences.filter(e=>localDateKey(e.occurrenceStart)===key).forEach(event=>{
+        const start=event.occurrenceStart,end=event.occurrenceEnd;
+        const startMinutes=(start.getHours()-6)*60+start.getMinutes();
+        const duration=Math.max(30,(end-start)/60000);
+        const top=Math.max(0,startMinutes)*64/60;
+        const height=Math.max(28,Math.min(duration,1020)*64/60);
+        if(start.getHours()<6 || start.getHours()>=23) return;
+        const node=eventNode(event,true);node.classList.add("cal-timed-event");
+        node.style.top=top+"px";node.style.height=height+"px";node.style.minHeight="0";
+        lane.append(node);
+      });
+      col.append(head,lane);columns.append(col);
+    });
+    timeline.append(columns);wrap.append(timeline);return wrap;
+  }
   function renderDayView(occurrences) {
-    const day=startOfDay(anchor), key=localDateKey(day);
-    const section=document.createElement("div"); section.className="cal-day-view";
-    const header=document.createElement("div"); header.className="cal-day-view-head";
-    header.innerHTML=`<span>${WEEKDAYS[(day.getDay()+6)%7]}</span><strong>${day.getDate()}</strong><small>${MONTHS[day.getMonth()]}</small>`;
-    section.append(header);
-    const dayEvents=occurrences.filter(e=>localDateKey(e.occurrenceStart)===key);
-    if(!dayEvents.length){const empty=document.createElement("div");empty.className="cal-empty-day";empty.textContent="Für diesen Tag sind keine Termine eingetragen.";section.append(empty);}
-    dayEvents.forEach(e=>section.append(eventNode(e)));
+    const day=startOfDay(anchor);
+    const section=document.createElement("div");section.className="cal-day-view";
+    section.append(renderTimeline([day],occurrences,false));
     return section;
   }
   function renderWeekView(occurrences) {
     const {start}=rangeForView();
-    const grid=document.createElement("div");grid.className="cal-week-grid";
-    WEEKDAYS.forEach((name,index)=>{
-      const date=addDays(start,index),key=localDateKey(date);
-      const col=document.createElement("section");col.className="cal-week-day"+(key===localDateKey(new Date())?" is-today":"");
-      const head=document.createElement("div");head.className="cal-week-day-head";
-      head.innerHTML=`<span>${name}</span><strong>${date.getDate()}</strong>`;
-      col.append(head);
-      const list=occurrences.filter(e=>localDateKey(e.occurrenceStart)===key);
-      if(!list.length){const empty=document.createElement("div");empty.className="cal-day-empty";empty.textContent="–";col.append(empty);}
-      list.forEach(e=>col.append(eventNode(e,true)));
-      grid.append(col);
-    });
-    return grid;
+    return renderTimeline(Array.from({length:7},(_,i)=>addDays(start,i)),occurrences,true);
   }
   function renderMonthView(occurrences) {
     const {start,end}=rangeForView();
@@ -173,6 +192,26 @@ export function mountCalendar({supabase,user,root}) {
     grid.append(mode==="day"?renderDayView(occurrences):mode==="month"?renderMonthView(occurrences):renderWeekView(occurrences));
   }
   function syncModeButtons(){root.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("selected",b.dataset.mode===mode));}
+  function openDetails(event) {
+    selectedEvent=event;
+    $("cal-detail-title").textContent=event.title;
+    const start=event.occurrenceStart||new Date(event.starts_at),end=event.occurrenceEnd||new Date(event.ends_at);
+    $("cal-detail-time").textContent=event.all_day?"Ganztägig · "+fmtDate(start):fmtDate(start)+" · "+fmtTime(start)+"–"+fmtTime(end);
+    $("cal-detail-location").textContent=event.location||"Kein Ort angegeben";
+    $("cal-detail-description").textContent=event.description||"Keine weiteren Notizen.";
+    $("cal-detail-status").textContent=event.is_cancelled?"Abgesagt":(event.recurrence_rule?"Wiederkehrender Termin":"Geplant");
+    $("cal-detail-status").classList.toggle("cancelled",!!event.is_cancelled);
+    $("cal-detail-cancel").textContent=event.is_cancelled?"Absage zurücknehmen":"Absagen";
+    $("cal-detail-modal").classList.remove("hidden");
+  }
+  function closeDetails(){ $("cal-detail-modal").classList.add("hidden");selectedEvent=null; }
+  async function toggleCancelled(){
+    if(!selectedEvent)return;
+    const next=!selectedEvent.is_cancelled;
+    const {error}=await supabase.from("malo_events").update({is_cancelled:next,updated_at:new Date().toISOString()}).eq("id",selectedEvent.id);
+    if(error){$("cal-detail-status").textContent=error.message;return;}
+    closeDetails();await loadEvents();
+  }
   function closeModal(){ $("cal-modal").classList.add("hidden"); editing=null; }
   function openModal(event=null) {
     editing=event;
@@ -226,6 +265,11 @@ export function mountCalendar({supabase,user,root}) {
   }
 
   $("cal-form").addEventListener("submit",saveEvent);
+  $("cal-detail-close").addEventListener("click",closeDetails);
+  $("cal-detail-modal").addEventListener("click",e=>{if(e.target===$("cal-detail-modal"))closeDetails();});
+  $("cal-detail-edit").addEventListener("click",()=>{const event=selectedEvent;closeDetails();openModal(event);});
+  $("cal-detail-delete").addEventListener("click",()=>{editing=selectedEvent;closeDetails();deleteEvent();});
+  $("cal-detail-cancel").addEventListener("click",toggleCancelled);
   $("cal-close").addEventListener("click",closeModal);$("cal-cancel").addEventListener("click",closeModal);
   $("cal-modal").addEventListener("click",e=>{if(e.target===$("cal-modal"))closeModal();});
   $("cal-delete").addEventListener("click",deleteEvent);
