@@ -38,7 +38,7 @@ export function mountFinance({supabase,user,root}){
   financeUserId=authData?.user?.id;
   if(!financeUserId)throw Error("Deine Anmeldung ist nicht mehr gültig. Bitte melde dich erneut an.");
   const {data:s,error}=await supabase.from("malo_finance_spaces").select("*").order("created_at");if(error)throw error;spaces=s||[];
-  if(!spaces.length){const {data:created,error:e}=await supabase.from("malo_finance_spaces").insert({name:"Meine Finanzen",space_type:"private",owner_id:financeUserId}).select().single();if(e)throw e;spaces=[created];}
+  if(!spaces.length){const {data:newId,error:e}=await supabase.rpc("malo_create_finance_space",{space_name:"Meine Finanzen",requested_type:"private"});if(e)throw e;const {data:created,error:readError}=await supabase.from("malo_finance_spaces").select("*").eq("id",newId).single();if(readError)throw readError;spaces=[created];}
   if(!spaceId||!spaces.some(s=>s.id===spaceId))spaceId=spaces[0].id;
   el("fin-space").innerHTML=spaces.map(s=>`<option value="${s.id}">${esc(s.name)} · ${s.space_type==="shared"?"Gemeinsam":"Privat"}</option>`).join("");el("fin-space").value=spaceId;await loadData();
  }
@@ -50,8 +50,8 @@ export function mountFinance({supabase,user,root}){
  async function save(event){
   event.preventDefault();if(busy)return;busy=true;el("fin-save").disabled=true;el("fin-save").textContent="Speichert …";const kind=el("fin-form").dataset.kind;
   try{
-   if(kind==="space"){const name=el("fin-space-name").value.trim();if(!name)throw Error("Bitte gib dem Bereich einen Namen.");const {data,error}=await supabase.from("malo_finance_spaces").insert({name,space_type:el("fin-space-type").value,owner_id:financeUserId}).select().single();if(error)throw error;spaceId=data.id;await load();close();return;}
-   if(kind==="account"){const name=el("fin-account-name").value.trim();if(!name)throw Error("Bitte gib dem Konto einen Namen.");const {error}=await supabase.from("malo_finance_accounts").insert({space_id:spaceId,name,account_type:el("fin-account-type").value,opening_balance:Number(el("fin-opening").value||0)});if(error)throw error;await loadData();close();return;}
+   if(kind==="space"){const name=el("fin-space-name").value.trim();if(!name)throw Error("Bitte gib dem Bereich einen Namen.");const {data:newId,error}=await supabase.rpc("malo_create_finance_space",{space_name:name,requested_type:el("fin-space-type").value});if(error)throw error;spaceId=newId;await load();close();return;}
+   if(kind==="account"){const name=el("fin-account-name").value.trim();if(!name)throw Error("Bitte gib dem Konto einen Namen.");const opening=Number(el("fin-opening").value||0);if(!Number.isFinite(opening)||opening<0)throw Error("Der Startbestand darf nicht negativ sein.");const {error}=await supabase.rpc("malo_create_finance_account",{target_space:spaceId,account_name:name,requested_account_type:el("fin-account-type").value,starting_balance:opening});if(error)throw error;await loadData();close();return;}
    const amount=Number(el("fin-amount").value);if(!Number.isFinite(amount)||amount<=0)throw Error("Bitte gib einen gültigen Betrag ein.");
    const payload={space_id:spaceId,account_id:el("fin-account").value,created_by:financeUserId,transaction_type:el("fin-type").value,amount,category:el("fin-category").value,description:el("fin-description").value.trim()||null,booked_on:el("fin-date").value};
    const result=editing?await supabase.from("malo_finance_transactions").update({...payload,created_by:undefined}).eq("id",editing.id):await supabase.from("malo_finance_transactions").insert(payload);if(result.error)throw result.error;await loadData();close();
