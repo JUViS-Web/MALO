@@ -110,24 +110,7 @@ async function showView(view) {
     content.append(placeholder);
   }
 }
-document.querySelectorAll("[data-view]").forEach(el => el.classList.toggle("active", el.dataset.view === view));
-  if (view !== "home") {
-    const content = $("dashboard-content");
-    const previous = content.querySelector(".dashboard-placeholder");
-    if (previous) previous.remove();
-    const placeholder = document.createElement("section");
-    placeholder.className = "dashboard-placeholder";
-    const title = document.createElement("h2");
-    title.textContent = labels[view] || "Bereich";
-    const description = document.createElement("p");
-    description.textContent = "Dieser Bereich wird im nächsten Entwicklungsschritt aufgebaut. Deine Navigation ist bereits vorbereitet.";
-    placeholder.append(title, description);
-    content.append(placeholder);
-  } else {
-    const previous = $("dashboard-content").querySelector(".dashboard-placeholder");
-    if (previous) previous.remove();
-  }
-}
+
 document.querySelectorAll("[data-view]").forEach(el => el.addEventListener("click", () => showView(el.dataset.view)));
 setMode("login");
 $("toggle-password").addEventListener("click", () => {
