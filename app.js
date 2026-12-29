@@ -10,28 +10,19 @@ const formMessage = $("form-message");
 const submitButton = $("submit-auth");
 const submitLabel = $("submit-label");
 const previewButton = $("preview-dashboard");
+
 let mode = "login";
 let supabase = null;
 let previewMode = false;
 let currentUser = null;
 let calendarController = null;
-
-if (isSupabaseConfigured) {
-  supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-  });
-  const { data: { session } } = await supabase.auth.getSession();
-  if (session) showDashboard(session.user);
-  supabase.auth.onAuthStateChange((_event, session) => {
-    if (session) showDashboard(session.user);
-    else if (!previewMode) showAuth();
-  });
-}
+let authReady = false;
 
 function setMessage(message, type = "error") {
   formMessage.textContent = message;
   formMessage.className = "form-message" + (type === "success" ? " success" : "");
 }
+
 function setMode(nextMode) {
   mode = nextMode;
   formMessage.textContent = "";
@@ -54,6 +45,7 @@ function setMode(nextMode) {
   $("forgot-password").onclick = () => setMode("reset");
   $("password").autocomplete = signup ? "new-password" : "current-password";
 }
+
 function showAuth() {
   previewMode = false;
   currentUser = null;
@@ -62,6 +54,7 @@ function showAuth() {
   authScreen.classList.remove("hidden");
   setMode("login");
 }
+
 function showDashboard(user, isPreview = false) {
   previewMode = isPreview;
   currentUser = user || null;
@@ -80,6 +73,7 @@ function showDashboard(user, isPreview = false) {
   $("today-label").textContent = new Intl.DateTimeFormat("de-DE", { weekday:"long", day:"2-digit", month:"long" }).format(new Date()).toUpperCase();
   $("preview-notice").classList.toggle("hidden", !isPreview);
 }
+
 async function showView(view) {
   const labels = { home:"Übersicht", calendar:"Kalender", tasks:"Aufgaben", finance:"Finanzen", more:"Mehr", settings:"Einstellungen" };
   $("current-section").textContent = labels[view] || "Übersicht";
@@ -91,6 +85,7 @@ async function showView(view) {
   if (oldPlaceholder) oldPlaceholder.remove();
   home.classList.toggle("hidden", view !== "home");
   calendar.classList.toggle("hidden", view !== "calendar");
+
   if (view === "calendar") {
     if (previewMode || !supabase || !currentUser) {
       calendar.innerHTML = '<section class="dashboard-placeholder"><h2>Kalender-Vorschau</h2><p>Bitte melde dich mit deinem Konto an, um persönliche Termine zu laden und zu speichern.</p></section>';
@@ -99,6 +94,7 @@ async function showView(view) {
     if (!calendarController) calendarController = mountCalendar({ supabase, user: currentUser, root: calendar });
     return;
   }
+
   if (view !== "home") {
     const placeholder = document.createElement("section");
     placeholder.className = "dashboard-placeholder";
@@ -111,44 +107,65 @@ async function showView(view) {
   }
 }
 
-document.querySelectorAll("[data-view]").forEach(el => el.addEventListener("click", () => showView(el.dataset.view)));
-setMode("login");
+// Alle Oberflächen-Ereignisse werden registriert, bevor Supabase initialisiert wird.
+document.querySelectorAll("[data-view]").forEach(el => {
+  el.addEventListener("click", () => showView(el.dataset.view));
+});
+
 $("toggle-password").addEventListener("click", () => {
   const input = $("password");
   const visible = input.type === "password";
   input.type = visible ? "text" : "password";
   $("toggle-password").textContent = visible ? "Verbergen" : "Anzeigen";
 });
+
+$("forgot-password").addEventListener("click", () => setMode("reset"));
 previewButton.addEventListener("click", () => showDashboard(null, true));
-$("notifications-button").addEventListener("click", () => alert("Das Benachrichtigungszentrum wird in einem späteren Entwicklungsschritt aktiviert."));
+
+$("notifications-button").addEventListener("click", () => {
+  alert("Das Benachrichtigungszentrum wird in einem späteren Entwicklungsschritt aktiviert.");
+});
+
 $("user-menu").addEventListener("click", async () => {
   if (previewMode) { showAuth(); return; }
-  if (supabase && confirm("Möchtest du dich von MALO abmelden?")) await supabase.auth.signOut();
+  if (supabase && confirm("Möchtest du dich von MALO abmelden?")) {
+    const { error } = await supabase.auth.signOut();
+    if (error) setMessage(error.message);
+  }
 });
 
 authForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   setMessage("");
-  if (!supabase) {
-    setMessage("Die Supabase-Verbindung ist noch nicht eingerichtet. Bitte zuerst Projekt-URL und öffentlichen Schlüssel in supabase-config.js eintragen.");
+
+  if (!supabase || !authReady) {
+    setMessage("Die Anmeldung wird gerade vorbereitet. Bitte warte einen Moment und versuche es erneut.");
     return;
   }
+
   const email = $("email").value.trim();
   const password = $("password").value;
   submitButton.disabled = true;
   submitLabel.textContent = "Einen Moment …";
+
   try {
     if (mode === "signup") {
       const displayName = $("display-name").value.trim();
       const { data, error } = await supabase.auth.signUp({
-        email, password,
-        options: { data: { display_name: displayName }, emailRedirectTo: window.location.origin + window.location.pathname }
+        email,
+        password,
+        options: {
+          data: { display_name: displayName },
+          emailRedirectTo: window.location.origin + window.location.pathname
+        }
       });
       if (error) throw error;
       if (data.session) showDashboard(data.user);
       else setMessage("Konto angelegt. Bitte bestätige deine E-Mail-Adresse über den zugesendeten Link.", "success");
     } else if (mode === "reset") {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin + window.location.pathname
+      });
       if (error) throw error;
       setMessage("Wenn ein Konto zu dieser Adresse existiert, wurde ein Link zum Zurücksetzen versendet.", "success");
     } else {
@@ -157,12 +174,51 @@ authForm.addEventListener("submit", async (event) => {
       if (data.user) showDashboard(data.user);
     }
   } catch (error) {
-    setMessage(error.message || "Das hat leider nicht funktioniert. Bitte versuche es erneut.");
+    setMessage(error?.message || "Das hat leider nicht funktioniert. Bitte versuche es erneut.");
   } finally {
     submitButton.disabled = false;
     submitLabel.textContent = mode === "signup" ? "Konto erstellen" : mode === "reset" ? "Link senden" : "Anmelden";
   }
 });
+
+function initializeSupabase() {
+  if (!isSupabaseConfigured) {
+    setMessage("Die Supabase-Verbindung ist noch nicht eingerichtet. Bitte prüfe die Projekt-URL und den öffentlichen Schlüssel.");
+    return;
+  }
+
+  try {
+    supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+    authReady = true;
+
+    supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.user) showDashboard(session.user);
+      else if (event === "SIGNED_OUT" && !previewMode) showAuth();
+    });
+
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (error) throw error;
+      if (data?.session?.user) showDashboard(data.session.user);
+    }).catch(error => {
+      console.error("MALO session initialization:", error);
+      setMessage("Deine Sitzung konnte nicht geladen werden. Du kannst dich trotzdem erneut anmelden.");
+    });
+  } catch (error) {
+    console.error("MALO Supabase initialization:", error);
+    authReady = false;
+    setMessage("MALO konnte die Verbindung zum Anmeldedienst nicht starten: " + (error?.message || "Unbekannter Fehler"));
+  }
+}
+
+setMode("login");
+initializeSupabase();
+
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(() => {}));
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js").catch(error => {
+      console.warn("MALO Service Worker:", error);
+    });
+  });
 }
