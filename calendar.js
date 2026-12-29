@@ -122,7 +122,7 @@ export function mountCalendar({supabase,user,root}) {
   }
   function eventNode(event,compact=false) {
     const item=document.createElement("button");
-    item.type="button"; item.className="cal-event"+(compact?" compact":"");
+    item.type="button"; item.className="cal-event"+(compact?" compact":"")+(event.is_cancelled?" cancelled":"");
     item.style.setProperty("--event-color",event.color||calendars.find(c=>c.id===event.calendar_id)?.color||COLORS[0]);
     const time=event.all_day?"Ganztägig":fmtTime(event.occurrenceStart);
     const title=document.createElement("strong"); title.textContent=event.title;
