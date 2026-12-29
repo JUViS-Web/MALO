@@ -24,22 +24,24 @@ function addRecurrence(date,frequency) {
   if(frequency==="YEARLY") { const month=d.getMonth(),day=d.getDate(); d.setDate(1); d.setFullYear(d.getFullYear()+1); d.setMonth(month); d.setDate(Math.min(day,new Date(d.getFullYear(),month+1,0).getDate())); }
   return d;
 }
-function expandEvent(event,rangeStart,rangeEnd) {
+function expandEvent(event,rangeStart,rangeEnd,exceptions=[]) {
   const baseStart=new Date(event.starts_at), baseEnd=new Date(event.ends_at);
   const duration=baseEnd-baseStart;
   const frequency=event.recurrence_rule?.match(/FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)/)?.[1];
-  if(!frequency) return baseStart<rangeEnd && baseEnd>rangeStart ? [{...event,occurrenceStart:baseStart,occurrenceEnd:baseEnd}] : [];
+  if(!frequency) return baseStart<rangeEnd && baseEnd>rangeStart && !exceptions.some(x=>x.event_id===event.id && new Date(x.occurrence_start).getTime()===baseStart.getTime()) ? [{...event,occurrenceStart:baseStart,occurrenceEnd:baseEnd}] : [];
   const result=[]; let cursor=new Date(baseStart); let guard=0;
-  while(cursor<rangeEnd && guard++<1200) {
+  const until=event.recurrence_until?new Date(event.recurrence_until):null;
+  while(cursor<rangeEnd && (!until || cursor<=until) && guard++<1200) {
     const occurrenceEnd=new Date(cursor.getTime()+duration);
-    if(occurrenceEnd>rangeStart) result.push({...event,occurrenceStart:new Date(cursor),occurrenceEnd});
+    const skipped=exceptions.some(x=>x.event_id===event.id && new Date(x.occurrence_start).getTime()===cursor.getTime());
+    if(occurrenceEnd>rangeStart && !skipped) result.push({...event,occurrenceStart:new Date(cursor),occurrenceEnd});
     cursor=addRecurrence(cursor,frequency);
   }
   return result;
 }
 
 export function mountCalendar({supabase,user,root}) {
-  let calendars=[], activeCalendarId=null, events=[], mode="week", anchor=new Date(), editing=null, selectedEvent=null, busy=false;
+  let calendars=[], activeCalendarId=null, events=[], exceptions=[], mode="week", anchor=new Date(), editing=null, selectedEvent=null, busy=false;
   root.innerHTML = `
     <div class="calendar-shell">
       <div class="calendar-heading">
@@ -59,6 +61,17 @@ export function mountCalendar({supabase,user,root}) {
         <div class="cal-modal-head"><div><div class="eyebrow">TERMINDETAILS</div><h2 id="cal-detail-title">Termin</h2></div><button class="cal-icon-btn" id="cal-detail-close" aria-label="Schließen">×</button></div>
         <div class="cal-detail-content"><div class="cal-detail-status" id="cal-detail-status"></div><div class="cal-detail-line" id="cal-detail-time"></div><div class="cal-detail-line" id="cal-detail-location"></div><p class="cal-detail-description" id="cal-detail-description"></p></div>
         <div class="cal-modal-actions cal-detail-actions"><button type="button" class="cal-delete" id="cal-detail-delete">Löschen</button><button type="button" class="cal-cancel" id="cal-detail-cancel">Absagen</button><button type="button" class="cal-primary" id="cal-detail-edit">Bearbeiten</button></div>
+      </section>
+    </div>
+    <div class="cal-modal-backdrop hidden" id="cal-series-delete-modal">
+      <section class="cal-modal cal-series-choice" role="dialog" aria-modal="true" aria-labelledby="cal-series-delete-title">
+        <div class="cal-modal-head"><div><div class="eyebrow">WIEDERKEHRENDER TERMIN</div><h2 id="cal-series-delete-title">Was möchtest du löschen?</h2></div><button class="cal-icon-btn" id="cal-series-delete-close" aria-label="Schließen">×</button></div>
+        <p class="cal-detail-line">Wähle aus, wie weit die Löschung reichen soll.</p>
+        <div class="cal-series-options">
+          <button type="button" class="cal-series-option" data-delete-scope="one"><strong>Nur diesen Termin</strong><small>Alle anderen Termine der Serie bleiben bestehen.</small></button>
+          <button type="button" class="cal-series-option" data-delete-scope="future"><strong>Diesen und alle folgenden</strong><small>Vergangene Termine bleiben im Kalender.</small></button>
+          <button type="button" class="cal-series-option danger" data-delete-scope="all"><strong>Gesamte Serie</strong><small>Alle Termine dieser Serie werden entfernt.</small></button>
+        </div>
       </section>
     </div>
     <div class="cal-modal-backdrop hidden" id="cal-modal">
@@ -113,12 +126,15 @@ export function mountCalendar({supabase,user,root}) {
     const {data,error}=await supabase.from("malo_events").select("*").eq("calendar_id",activeCalendarId).order("starts_at");
     if(error) throw error;
     events=data||[];
+    const {data:exceptionData,error:exceptionError}=await supabase.from("malo_event_exceptions").select("event_id,occurrence_start").in("event_id",events.map(event=>event.id));
+    if(exceptionError) throw exceptionError;
+    exceptions=exceptionData||[];
     render();
     setStatus(events.length ? "" : "Noch keine Termine. Lege deinen ersten Termin an.");
   }
   function visibleOccurrences() {
     const {start,end}=rangeForView();
-    return events.flatMap(e=>expandEvent(e,start,end)).sort((a,b)=>a.occurrenceStart-b.occurrenceStart);
+    return events.flatMap(e=>expandEvent(e,start,end,exceptions)).sort((a,b)=>a.occurrenceStart-b.occurrenceStart);
   }
   function eventNode(event,compact=false) {
     const item=document.createElement("button");
@@ -263,9 +279,33 @@ export function mountCalendar({supabase,user,root}) {
     }catch(err){$("cal-form-message").textContent=err.message||"Der Termin konnte nicht gespeichert werden.";}
     finally{busy=false;$("cal-save").disabled=false;$("cal-save").textContent="Speichern";}
   }
+  function closeSeriesDelete(){ $("cal-series-delete-modal").classList.add("hidden"); }
+  async function deleteSelectedOccurrence(scope){
+    const event=selectedEvent;
+    if(!event)return;
+    const occurrenceStart=event.occurrenceStart||new Date(event.starts_at);
+    let result;
+    if(scope==="one"){
+      result=await supabase.from("malo_event_exceptions").insert({event_id:event.id,occurrence_start:occurrenceStart.toISOString(),created_by:user.id});
+    }else if(scope==="future" && occurrenceStart.getTime()>new Date(event.starts_at).getTime()){
+      const cutoff=new Date(occurrenceStart.getTime()-1);
+      result=await supabase.from("malo_events").update({recurrence_until:cutoff.toISOString(),updated_at:new Date().toISOString()}).eq("id",event.id);
+    }else{
+      result=await supabase.from("malo_events").delete().eq("id",event.id);
+    }
+    if(result.error){setStatus(result.error.message,true);return;}
+    closeSeriesDelete();closeDetails();await loadEvents();
+  }
   async function deleteEvent(){
-    if(!editing||!confirm("Diesen Termin wirklich löschen?"))return;
-    const {error}=await supabase.from("malo_events").delete().eq("id",editing.id);
+    if(!editing)return;
+    const event=editing;
+    if(event.recurrence_rule && event.occurrenceStart){
+      selectedEvent=event;
+      $("cal-series-delete-modal").classList.remove("hidden");
+      return;
+    }
+    if(!confirm("Diesen Termin wirklich löschen?"))return;
+    const {error}=await supabase.from("malo_events").delete().eq("id",event.id);
     if(error){$("cal-form-message").textContent=error.message;return;}
     closeModal();await loadEvents();
   }
@@ -274,7 +314,13 @@ export function mountCalendar({supabase,user,root}) {
   $("cal-detail-close").addEventListener("click",closeDetails);
   $("cal-detail-modal").addEventListener("click",e=>{if(e.target===$("cal-detail-modal"))closeDetails();});
   $("cal-detail-edit").addEventListener("click",()=>{const event=selectedEvent;closeDetails();openModal(event);});
-  $("cal-detail-delete").addEventListener("click",()=>{editing=selectedEvent;closeDetails();deleteEvent();});
+  $("cal-detail-delete").addEventListener("click",()=>{
+    if(selectedEvent?.recurrence_rule){$("cal-series-delete-modal").classList.remove("hidden");return;}
+    editing=selectedEvent;closeDetails();deleteEvent();
+  });
+  $("cal-series-delete-close").addEventListener("click",closeSeriesDelete);
+  $("cal-series-delete-modal").addEventListener("click",e=>{if(e.target===$("cal-series-delete-modal"))closeSeriesDelete();});
+  root.querySelectorAll("[data-delete-scope]").forEach(button=>button.addEventListener("click",()=>deleteSelectedOccurrence(button.dataset.deleteScope)));
   $("cal-detail-cancel").addEventListener("click",toggleCancelled);
   $("cal-close").addEventListener("click",closeModal);$("cal-cancel").addEventListener("click",closeModal);
   $("cal-modal").addEventListener("click",e=>{if(e.target===$("cal-modal"))closeModal();});
