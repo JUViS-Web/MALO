@@ -136,7 +136,7 @@ async function showView(view) {
     if (!financeController) {
       finance.innerHTML = '<section class="dashboard-placeholder"><h2>Finanzen werden geladen …</h2><p>Bitte einen Moment warten.</p></section>';
       try {
-        const { mountFinance } = await import("./finance.js?v=20261229-2");
+        const { mountFinance } = await import("./finance.js?v=20261229-3");
         financeController = mountFinance({ supabase, user: currentUser, root: finance });
       } catch (error) {
         console.error("MALO finance module failed:", error);
