@@ -14,6 +14,7 @@ let supabase = null;
 let previewMode = false;
 let currentUser = null;
 let calendarController = null;
+let tasksController = null;
 let authReady = false;
 
 function setMessage(message, type = "error") {
@@ -78,11 +79,13 @@ async function showView(view) {
   document.querySelectorAll("[data-view]").forEach(el => el.classList.toggle("active", el.dataset.view === view));
   const home = $("home-view");
   const calendar = $("calendar-view");
+  const tasks = $("tasks-view");
   const content = $("dashboard-content");
   const oldPlaceholder = content.querySelector(".dashboard-placeholder");
   if (oldPlaceholder) oldPlaceholder.remove();
   home.classList.toggle("hidden", view !== "home");
   calendar.classList.toggle("hidden", view !== "calendar");
+  tasks.classList.toggle("hidden", view !== "tasks");
 
   if (view === "calendar") {
     if (previewMode || !supabase || !currentUser) {
@@ -97,6 +100,24 @@ async function showView(view) {
       } catch (error) {
         console.error("MALO calendar module failed:", error);
         calendar.innerHTML = '<section class="dashboard-placeholder"><h2>Kalender konnte nicht gestartet werden</h2><p>Die Anmeldung und die übrige Anwendung bleiben verfügbar. Bitte lade die Seite neu oder versuche es später erneut.</p></section>';
+      }
+    }
+    return;
+  }
+
+  if (view === "tasks") {
+    if (previewMode || !supabase || !currentUser) {
+      tasks.innerHTML = '<section class="dashboard-placeholder"><h2>Aufgaben-Vorschau</h2><p>Bitte melde dich an, um Aufgaben anzulegen und zu speichern.</p></section>';
+      return;
+    }
+    if (!tasksController) {
+      tasks.innerHTML = '<section class="dashboard-placeholder"><h2>Aufgaben werden geladen …</h2><p>Bitte einen Moment warten.</p></section>';
+      try {
+        const { mountTasks } = await import("./tasks.js");
+        tasksController = mountTasks({ supabase, user: currentUser, root: tasks });
+      } catch (error) {
+        console.error("MALO tasks module failed:", error);
+        tasks.innerHTML = '<section class="dashboard-placeholder"><h2>Aufgaben konnten nicht gestartet werden</h2><p>Bitte lade die Seite neu oder versuche es später erneut.</p></section>';
       }
     }
     return;
