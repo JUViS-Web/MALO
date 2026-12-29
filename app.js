@@ -1,6 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseConfigured } from "./supabase-config.js";
-import { mountCalendar } from "./calendar.js";
 
 const $ = (id) => document.getElementById(id);
 const authScreen = $("auth-screen");
@@ -91,7 +90,16 @@ async function showView(view) {
       calendar.innerHTML = '<section class="dashboard-placeholder"><h2>Kalender-Vorschau</h2><p>Bitte melde dich mit deinem Konto an, um persönliche Termine zu laden und zu speichern.</p></section>';
       return;
     }
-    if (!calendarController) calendarController = mountCalendar({ supabase, user: currentUser, root: calendar });
+    if (!calendarController) {
+      calendar.innerHTML = '<section class="dashboard-placeholder"><h2>Kalender wird geladen …</h2><p>Bitte einen Moment warten.</p></section>';
+      try {
+        const { mountCalendar } = await import("./calendar.js");
+        calendarController = mountCalendar({ supabase, user: currentUser, root: calendar });
+      } catch (error) {
+        console.error("MALO calendar module failed:", error);
+        calendar.innerHTML = '<section class="dashboard-placeholder"><h2>Kalender konnte nicht gestartet werden</h2><p>Die Anmeldung und die übrige Anwendung bleiben verfügbar. Bitte lade die Seite neu oder versuche es später erneut.</p></section>';
+      }
+    }
     return;
   }
 
