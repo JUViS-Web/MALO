@@ -49,3 +49,11 @@
 /* Abgesagte Termine: neutral hellgrau und vollständig durchgestrichen */
 .cal-event.cancelled{opacity:1!important;background:#eeeeef!important;border-left-color:#c7cbd1!important;border-left-style:solid!important;color:#969da7!important;text-decoration:line-through!important}
 .cal-event.cancelled small,.cal-event.cancelled strong{color:#969da7!important;text-decoration:line-through!important}
+
+.cal-series-choice{max-width:480px}
+.cal-series-options{display:grid;gap:9px;margin-top:18px}
+.cal-series-option{display:grid;gap:4px;text-align:left;padding:13px 15px;border:1px solid var(--line);border-radius:13px;background:rgba(255,255,255,.78);color:var(--ink)}
+.cal-series-option strong{font-size:12px}
+.cal-series-option small{font-size:10px;color:var(--muted);line-height:1.45}
+.cal-series-option.danger strong{color:#bd5555}
+.cal-series-option:hover{border-color:rgba(52,120,246,.35);background:#fff}
