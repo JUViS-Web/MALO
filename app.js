@@ -15,6 +15,7 @@ let previewMode = false;
 let currentUser = null;
 let calendarController = null;
 let tasksController = null;
+let financeController = null;
 let authReady = false;
 
 function setMessage(message, type = "error") {
@@ -50,6 +51,7 @@ function showAuth() {
   currentUser = null;
   calendarController = null;
   tasksController = null;
+  financeController = null;
   dashboardScreen.classList.add("hidden");
   authScreen.classList.remove("hidden");
   setMode("login");
@@ -81,12 +83,14 @@ async function showView(view) {
   const home = $("home-view");
   const calendar = $("calendar-view");
   const tasks = $("tasks-view");
+  const finance = $("finance-view");
   const content = $("dashboard-content");
   const oldPlaceholder = content.querySelector(".dashboard-placeholder");
   if (oldPlaceholder) oldPlaceholder.remove();
   home.classList.toggle("hidden", view !== "home");
   calendar.classList.toggle("hidden", view !== "calendar");
   tasks.classList.toggle("hidden", view !== "tasks");
+  finance.classList.toggle("hidden", view !== "finance");
 
   if (view === "calendar") {
     if (previewMode || !supabase || !currentUser) {
@@ -119,6 +123,24 @@ async function showView(view) {
       } catch (error) {
         console.error("MALO tasks module failed:", error);
         tasks.innerHTML = '<section class="dashboard-placeholder"><h2>Aufgaben konnten nicht gestartet werden</h2><p>Bitte lade die Seite neu oder versuche es später erneut.</p></section>';
+      }
+    }
+    return;
+  }
+
+  if (view === "finance") {
+    if (previewMode || !supabase || !currentUser) {
+      finance.innerHTML = '<section class="dashboard-placeholder"><h2>Finanzen-Vorschau</h2><p>Bitte melde dich an, um Konten und Buchungen sicher zu speichern.</p></section>';
+      return;
+    }
+    if (!financeController) {
+      finance.innerHTML = '<section class="dashboard-placeholder"><h2>Finanzen werden geladen …</h2><p>Bitte einen Moment warten.</p></section>';
+      try {
+        const { mountFinance } = await import("./finance.js");
+        financeController = mountFinance({ supabase, user: currentUser, root: finance });
+      } catch (error) {
+        console.error("MALO finance module failed:", error);
+        finance.innerHTML = '<section class="dashboard-placeholder"><h2>Finanzen konnten nicht gestartet werden</h2><p>Bitte lade die Seite neu oder versuche es später erneut.</p></section>';
       }
     }
     return;
