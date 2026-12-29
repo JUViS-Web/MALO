@@ -135,6 +135,8 @@ export function mountCalendar({supabase,user,root}) {
     const wrap=document.createElement("div");wrap.className="cal-timeline-wrap"+(week?" week":" day");
     const timeline=document.createElement("div");timeline.className="cal-timeline";
     const axis=document.createElement("div");axis.className="cal-time-axis";
+    const axisHead=document.createElement("div");axisHead.className="cal-time-axis-head";axis.append(axisHead);
+    const allDayAxis=document.createElement("div");allDayAxis.className="cal-all-day-axis";axis.append(allDayAxis);
     for(let hour=6;hour<=23;hour++){const label=document.createElement("span");label.textContent=String(hour).padStart(2,"0")+":00";axis.append(label);}
     timeline.append(axis);
     const columns=document.createElement("div");columns.className="cal-time-columns";
@@ -146,8 +148,8 @@ export function mountCalendar({supabase,user,root}) {
       const lane=document.createElement("div");lane.className="cal-time-lane";
       const dayEvents=occurrences.filter(e=>localDateKey(e.occurrenceStart)===key);
       const allDay=dayEvents.filter(e=>e.all_day);
-      if(allDay.length){const allDayRow=document.createElement("div");allDayRow.className="cal-all-day-row";allDay.forEach(event=>allDayRow.append(eventNode(event,true)));col.append(head,allDayRow);}
-      else col.append(head);
+      const allDayRow=document.createElement("div");allDayRow.className="cal-all-day-row";allDay.forEach(event=>allDayRow.append(eventNode(event,true)));
+      col.append(head,allDayRow);
       for(let hour=6;hour<=23;hour++){const line=document.createElement("i");line.className="cal-hour-line";line.style.top=((hour-6)*64)+"px";lane.append(line);}
       dayEvents.filter(e=>!e.all_day).forEach(event=>{
         const start=event.occurrenceStart,end=event.occurrenceEnd;
