@@ -126,9 +126,11 @@ export function mountCalendar({supabase,user,root}) {
     const {data,error}=await supabase.from("malo_events").select("*").eq("calendar_id",activeCalendarId).order("starts_at");
     if(error) throw error;
     events=data||[];
-    const {data:exceptionData,error:exceptionError}=await supabase.from("malo_event_exceptions").select("event_id,occurrence_start").in("event_id",events.map(event=>event.id));
-    if(exceptionError) throw exceptionError;
-    exceptions=exceptionData||[];
+    if(events.length){
+      const {data:exceptionData,error:exceptionError}=await supabase.from("malo_event_exceptions").select("event_id,occurrence_start").in("event_id",events.map(event=>event.id));
+      if(exceptionError) throw exceptionError;
+      exceptions=exceptionData||[];
+    }else exceptions=[];
     render();
     setStatus(events.length ? "" : "Noch keine Termine. Lege deinen ersten Termin an.");
   }
