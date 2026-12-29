@@ -8,6 +8,7 @@
   <title>MALO – Mein Alltag</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./calendar.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -66,6 +67,7 @@
         </header>
 
         <div class="dashboard-content" id="dashboard-content">
+          <div id="home-view">
           <div class="welcome-row"><div><div class="eyebrow" id="today-label">DEIN PERSÖNLICHER ÜBERBLICK</div><h1 id="greeting">Guten Tag.</h1><p>Hier ist das Wichtigste für dich.</p></div><div class="date-pill" id="today-date"></div></div>
           <div class="summary-grid">
             <article class="summary-card"><div class="summary-top"><span>Termine heute</span><span class="summary-icon blue">▦</span></div><div class="summary-number">–</div><div class="summary-note">Dein Tag auf einen Blick</div></article>
@@ -78,6 +80,8 @@
           </div>
           <section class="planning-banner"><div class="planning-symbol">✦</div><div class="planning-copy"><span class="eyebrow">DEINE WOCHE</span><h2>Eine Woche, die zu dir passt.</h2><p>MALO hilft dir später dabei, Aufgaben und Termine sinnvoll zu planen.</p></div><span class="coming-soon">IN VORBEREITUNG</span></section>
           <div class="preview-notice hidden" id="preview-notice">Dies ist eine Designvorschau. Deine persönlichen Daten werden erst nach Einrichtung der Anmeldung geladen.</div>
+          </div>
+          <section id="calendar-view" class="calendar-view hidden"></section>
         </div>
       </div>
       <nav class="mobile-tabbar glass-panel" aria-label="Hauptnavigation">
