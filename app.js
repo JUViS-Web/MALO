@@ -49,6 +49,7 @@ function showAuth() {
   previewMode = false;
   currentUser = null;
   calendarController = null;
+  tasksController = null;
   dashboardScreen.classList.add("hidden");
   authScreen.classList.remove("hidden");
   setMode("login");
