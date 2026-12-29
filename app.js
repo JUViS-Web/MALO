@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseConfigured } from "./supabase-config.js";
+import { mountCalendar } from "./calendar.js";
 
 const $ = (id) => document.getElementById(id);
 const authScreen = $("auth-screen");
@@ -12,6 +13,8 @@ const previewButton = $("preview-dashboard");
 let mode = "login";
 let supabase = null;
 let previewMode = false;
+let currentUser = null;
+let calendarController = null;
 
 if (isSupabaseConfigured) {
   supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -53,12 +56,15 @@ function setMode(nextMode) {
 }
 function showAuth() {
   previewMode = false;
+  currentUser = null;
+  calendarController = null;
   dashboardScreen.classList.add("hidden");
   authScreen.classList.remove("hidden");
   setMode("login");
 }
 function showDashboard(user, isPreview = false) {
   previewMode = isPreview;
+  currentUser = user || null;
   authScreen.classList.add("hidden");
   dashboardScreen.classList.remove("hidden");
   const metadata = user?.user_metadata || {};
@@ -74,10 +80,37 @@ function showDashboard(user, isPreview = false) {
   $("today-label").textContent = new Intl.DateTimeFormat("de-DE", { weekday:"long", day:"2-digit", month:"long" }).format(new Date()).toUpperCase();
   $("preview-notice").classList.toggle("hidden", !isPreview);
 }
-function showView(view) {
+async function showView(view) {
   const labels = { home:"Übersicht", calendar:"Kalender", tasks:"Aufgaben", finance:"Finanzen", more:"Mehr", settings:"Einstellungen" };
   $("current-section").textContent = labels[view] || "Übersicht";
   document.querySelectorAll("[data-view]").forEach(el => el.classList.toggle("active", el.dataset.view === view));
+  const home = $("home-view");
+  const calendar = $("calendar-view");
+  const content = $("dashboard-content");
+  const oldPlaceholder = content.querySelector(".dashboard-placeholder");
+  if (oldPlaceholder) oldPlaceholder.remove();
+  home.classList.toggle("hidden", view !== "home");
+  calendar.classList.toggle("hidden", view !== "calendar");
+  if (view === "calendar") {
+    if (previewMode || !supabase || !currentUser) {
+      calendar.innerHTML = '<section class="dashboard-placeholder"><h2>Kalender-Vorschau</h2><p>Bitte melde dich mit deinem Konto an, um persönliche Termine zu laden und zu speichern.</p></section>';
+      return;
+    }
+    if (!calendarController) calendarController = mountCalendar({ supabase, user: currentUser, root: calendar });
+    return;
+  }
+  if (view !== "home") {
+    const placeholder = document.createElement("section");
+    placeholder.className = "dashboard-placeholder";
+    const title = document.createElement("h2");
+    title.textContent = labels[view] || "Bereich";
+    const description = document.createElement("p");
+    description.textContent = "Dieser Bereich wird im nächsten Entwicklungsschritt aufgebaut. Deine Navigation ist bereits vorbereitet.";
+    placeholder.append(title, description);
+    content.append(placeholder);
+  }
+}
+document.querySelectorAll("[data-view]").forEach(el => el.classList.toggle("active", el.dataset.view === view));
   if (view !== "home") {
     const content = $("dashboard-content");
     const previous = content.querySelector(".dashboard-placeholder");
