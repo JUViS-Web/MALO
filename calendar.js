@@ -144,8 +144,12 @@ export function mountCalendar({supabase,user,root}) {
       const head=document.createElement("div");head.className="cal-time-day-head";
       head.innerHTML=`<span>${WEEKDAYS[(date.getDay()+6)%7]}</span><strong>${date.getDate()}</strong>`;
       const lane=document.createElement("div");lane.className="cal-time-lane";
+      const dayEvents=occurrences.filter(e=>localDateKey(e.occurrenceStart)===key);
+      const allDay=dayEvents.filter(e=>e.all_day);
+      if(allDay.length){const allDayRow=document.createElement("div");allDayRow.className="cal-all-day-row";allDay.forEach(event=>allDayRow.append(eventNode(event,true)));col.append(head,allDayRow);}
+      else col.append(head);
       for(let hour=6;hour<=23;hour++){const line=document.createElement("i");line.className="cal-hour-line";line.style.top=((hour-6)*64)+"px";lane.append(line);}
-      occurrences.filter(e=>localDateKey(e.occurrenceStart)===key).forEach(event=>{
+      dayEvents.filter(e=>!e.all_day).forEach(event=>{
         const start=event.occurrenceStart,end=event.occurrenceEnd;
         const startMinutes=(start.getHours()-6)*60+start.getMinutes();
         const duration=Math.max(30,(end-start)/60000);
@@ -156,7 +160,7 @@ export function mountCalendar({supabase,user,root}) {
         node.style.top=top+"px";node.style.height=height+"px";node.style.minHeight="0";
         lane.append(node);
       });
-      col.append(head,lane);columns.append(col);
+      col.append(lane);columns.append(col);
     });
     timeline.append(columns);wrap.append(timeline);return wrap;
   }
